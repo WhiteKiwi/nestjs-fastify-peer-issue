@@ -1,25 +1,28 @@
-import { HttpStatus, INestApplication } from '@nestjs/common';
+import { HttpStatus } from '@nestjs/common';
+import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test, TestingModule } from '@nestjs/testing';
-import * as supertest from 'supertest';
 
 import { AppModule } from '../../src/app.module';
 
 describe('AppController (e2e)', () => {
-	let app: INestApplication;
-	let request: supertest.SuperTest<supertest.Test>;
+	let app: NestFastifyApplication;
 
 	beforeEach(async () => {
 		const moduleFixture: TestingModule = await Test.createTestingModule({
 			imports: [AppModule],
 		}).compile();
 
-		app = moduleFixture.createNestApplication();
+		app = moduleFixture.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
 		await app.init();
-		request = supertest(app.getHttpServer());
+		await app.getHttpAdapter().getInstance().ready();
+	});
+
+	afterEach(async () => {
+		await app?.close();
 	});
 
 	it('/health-check (GET)', async () => {
-		const { status } = await request.get('/health-check');
-		expect(status).toBe(HttpStatus.OK);
+		const { statusCode } = await app.inject({ method: 'GET', url: '/health-check' });
+		expect(statusCode).toBe(HttpStatus.OK);
 	});
 });
